@@ -22,8 +22,8 @@
 Summary:	Network Security Services
 Name:		nss
 Epoch:		1
-Version:	3.134
-Release:	2
+Version:	3.135
+Release:	1
 Group:		System/Libraries
 License:	MPL or GPLv2+ or LGPLv2+
 Url:		https://www.mozilla.org/projects/security/pki/nss/index.html
@@ -157,6 +157,22 @@ Conflicts:	libopenssl-static-devel
 
 %description -n %{sdevname}
 Static libraries for doing development with Network Security Services.
+
+# Headers stay out of nss-devel. Firefox and Thunderbird compile their
+# own mozpkix, and the system copies are found first through the nss
+# pkg-config include path.
+%package mozpkix-devel
+Summary:	PKIX certificate verification library
+Group:		Development/C++
+Requires:	%{devname} = %{EVRD}
+Conflicts:	%{devname} < %{epoch}:3.135-1
+
+%description mozpkix-devel
+Headers and the static library for certificate path validation.
+
+Older Firefox and Thunderbird fail to compile when these headers are
+present on the system NSS include path, so this package is not pulled
+in with the NSS headers.
 %endif
 
 %prep
@@ -314,6 +330,8 @@ mkdir -p %{buildroot}%{_libdir}
 mkdir -p %{buildroot}%{_includedir}/nss
 
 cp -aL lib/libnss.a lib/libnssb.a lib/libnssckfw.a lib/libnssutil.a lib/libsmime.a lib/libssl.a %{buildroot}%{_libdir}
+# Static mozpkix. libssl.a references it; the shared libssl3 has it linked in.
+install -p -m 644 lib/libmozpkix.a %{buildroot}%{_libdir}
 
 # Copy the binary libraries we want
 for file in libsoftokn3.so libfreebl3.so libfreeblpriv3.so libnss3.so libnssutil3.so libssl3.so libsmime3.so libnssdbm3.so; do
@@ -595,7 +613,9 @@ end
 %files -n %{devname}
 %attr(0755,root,root) %{_bindir}/nss-config
 %_libdir/*.so
-%{_includedir}/nss
+%dir %{_includedir}/nss
+%{_includedir}/nss/*.h
+%{_includedir}/nss/*.api
 %{_libdir}/pkgconfig/nss.pc
 %{_libdir}/pkgconfig/nss-softokn.pc
 %{_libdir}/pkgconfig/nss-util.pc
@@ -610,4 +630,8 @@ end
 %{_libdir}/libsmime.a
 %{_libdir}/libssl.a
 %{_libdir}/libfreebl.a
+
+%files mozpkix-devel
+%{_includedir}/nss/mozpkix
+%{_libdir}/libmozpkix.a
 %endif
